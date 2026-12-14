@@ -56,7 +56,7 @@ docs/               setup.md, ADRs, images
 
 Follow [docs/setup.md](docs/setup.md): tenant settings, federated credentials, GitHub PAT, variables and secret, environments, the `dev` branch, provisioning, seeding, and the branch and tag rules.
 
-Each developer who branches out needs Contributor on the Dev workspace and capacity admin (Terraform assigns both to the user in the `FABRIC_DEVELOPER_OBJECT_ID` / `FABRIC_DEVELOPER_UPN` secrets), permission to create workspaces, and their own fine-grained GitHub PAT (Contents read/write) saved as their Git credential in Fabric.
+Each developer who branches out needs Contributor on the Dev workspace and capacity admin (Terraform assigns both, plus Contributor on the Release workspaces, to the user in the `FABRIC_DEVELOPER_OBJECT_ID` / `FABRIC_DEVELOPER_UPN` secrets), permission to create workspaces, and their own fine-grained GitHub PAT (Contents read/write) saved as their Git credential in Fabric.
 
 ## Notes
 

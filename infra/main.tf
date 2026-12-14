@@ -52,14 +52,23 @@ resource "fabric_workspace" "ws" {
   capacity_id  = data.fabric_capacity.capacity.id
 }
 
-# Contributor is the minimum role that can branch out a Feature workspace.
-resource "fabric_workspace_role_assignment" "dev_developer" {
-  workspace_id = fabric_workspace.ws["dev"].id
+# The developer gets Contributor on every workspace: on the Dev workspace it is the minimum role that
+# can branch out a Feature workspace; on the Release workspaces it lets them see, run and check what a
+# release deployed. Deployments still run only as the service principal.
+resource "fabric_workspace_role_assignment" "developer" {
+  for_each     = local.workspaces
+  workspace_id = fabric_workspace.ws[each.key].id
   principal = {
     id   = var.developer_object_id
     type = "User"
   }
   role = "Contributor"
+}
+
+# Keep the existing Dev workspace assignment instead of deleting and re-creating it.
+moved {
+  from = fabric_workspace_role_assignment.dev_developer
+  to   = fabric_workspace_role_assignment.developer["dev"]
 }
 
 # ---------- Git: connect the Dev workspace to GitHub ----------
