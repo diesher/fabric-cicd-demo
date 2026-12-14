@@ -6,7 +6,7 @@ Sample that takes a Microsoft Fabric project from an empty tenant to a tag-based
 |----------|---------|--------------|
 | `infra` | Manual on `main` (Plan, approval, Apply); plan only on PRs that touch `infra/` | Terraform: capacity, Dev workspace `sales-analytics`, Release workspaces `test-sales-analytics` and `prod-sales-analytics`, and the GitHub link of the Dev workspace to `dev:/sales-analytics` |
 | `seed-items` | Manual on `dev`, once | fabric-cicd publishes demo items to the Dev workspace: lakehouse, notebook, variable library, Direct Lake semantic model, paginated report |
-| `update-dev-workspace` | Push to `dev` that changes `sales-analytics/` | Updates the Dev workspace from Git |
+| `update-dev-workspace` | Push to `dev` that changes `sales-analytics/` | Updates the Dev workspace from Git, then runs `nb_demo` and refreshes `sm_demo`; run by hand with `load_data` to reload the data only |
 | `release` | Release tag `v*` on `main` | Deploys the tag to `test-sales-analytics`, then (after approval) the same commit to `prod-sales-analytics` |
 
 Terms used here (Dev workspace, Feature workspace, Release workspace, Release tag, Release cherry-pick) are defined in [GLOSSARY.md](GLOSSARY.md); decisions are recorded in [docs/adr/](docs/adr/).
@@ -19,7 +19,7 @@ Terms used here (Dev workspace, Feature workspace, Release workspace, Release ta
 
 1. A developer branches out a **Feature workspace** from the Dev workspace (Source control > Branches > Branch out to new workspace). Fabric creates a `feature/*` branch and a workspace connected to it.
 2. They commit from the Feature workspace and open a pull request into `dev`.
-3. After the merge, `update-dev-workspace` updates the Dev workspace from Git. Nobody edits the Dev workspace directly.
+3. After the merge, `update-dev-workspace` updates the Dev workspace from Git and loads the data. Nobody edits the Dev workspace directly.
 
 **Continuous deployment** (service principal, a few cycles per day):
 
