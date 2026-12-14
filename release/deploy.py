@@ -5,8 +5,9 @@
 """Deploy the items committed in the sales-analytics folder to a Release workspace with fabric-cicd.
 
 Phase 1 publishes every supported item type with bulk publish (one bulkImportDefinitions call per dependency batch).
-Phase 2 publishes PaginatedReport with the standard per-item API, because paginated reports do not yet support
-service principal identities for Git integration and the bulk import API (PrincipalTypeNotSupported).
+Phase 2 publishes the reports with the standard per-item API, once their semantic models exist in the target workspace:
+PaginatedReport, because paginated reports do not yet support service principal identities for the bulk import API
+(PrincipalTypeNotSupported), and Report, so a byPath reference to a model resolves to the model published in phase 1.
 Then it loads the demo data: runs nb_demo (overwrites dbo.sales), syncs the SQL analytics endpoint, and refreshes
 sm_demo so rpt_demo shows data.
 
@@ -26,7 +27,7 @@ from fabric_jobs import FabricJobs, log  # noqa: E402
 from github_oidc import github_oidc_credential  # noqa: E402
 
 BULK_ITEM_TYPES = ["Lakehouse", "VariableLibrary", "Notebook", "SemanticModel"]
-STANDARD_ITEM_TYPES = ["PaginatedReport"]
+STANDARD_ITEM_TYPES = ["PaginatedReport", "Report"]
 
 # GitHub sets RUNNER_DEBUG=1 when a run is re-run with debug logging.
 if os.environ.get("RUNNER_DEBUG") == "1":
@@ -58,10 +59,10 @@ jobs = FabricJobs(credential, ws.workspace_id)
 jobs.run_notebook("nb_demo")
 jobs.refresh_sql_endpoint("lh_demo")
 
-# Phase 2: standard publish.
-# NOTE: this second pass exists only because PaginatedReport does not yet support service principal
-# identities for Git integration and the bulk import API (PrincipalTypeNotSupported). Once it does,
-# add "PaginatedReport" to BULK_ITEM_TYPES and remove this phase.
+# Phase 2: standard publish of the reports, after their semantic models exist.
+# PaginatedReport does not yet support service principal identities for the bulk import API
+# (PrincipalTypeNotSupported). Report is here so its byPath model reference (rewritten by fabric-cicd to
+# byConnection) resolves to the model deployed in phase 1.
 # A new FabricWorkspace re-reads the target workspace, so
 # $items.SemanticModel.sm_demo.$id resolves to the model deployed in phase 1.
 constants.FEATURE_FLAG.discard("enable_bulk_publish")
