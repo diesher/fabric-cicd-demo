@@ -60,7 +60,7 @@ Each developer who branches out needs Contributor on the Dev workspace and capac
 
 ## Notes
 
-- **Paginated reports and service principals:** paginated reports do not yet support service principals for Git integration and the bulk import API (`PrincipalTypeNotSupported`). `release/deploy.py` publishes `rpt_demo` in a second, standard pass, and `update-dev-workspace` fails when a merge changes a paginated report: then update the Dev workspace in the portal (Source control > Update all). Remove both workarounds once paginated reports support service principals.
+- **Paginated reports and service principals:** paginated reports do not yet support service principals for Git integration and the bulk import API (`PrincipalTypeNotSupported`). `release/deploy.py` publishes them in its second, standard pass (with Power BI reports), and `update-dev-workspace` fails when a merge changes a paginated report: then update the Dev workspace in the portal (Source control > Update all).
 - **GitHub PAT:** Fabric's GitHub connector only accepts a PAT ([ADR 0001](docs/adr/0001-github-pat-for-workspace-git-link.md)). It is an ephemeral Terraform variable passed to a write-only argument, so it is in neither the plan artifact nor the state. To rotate it, update the `FABRIC_GIT_PAT` secret, raise `FABRIC_GIT_PAT_VERSION`, and run `infra`.
 - **Plans on pull requests** run as the same service principal. Forks get no OIDC token, but a collaborator's pull request can change the workflow and act with the service principal's rights: only give write access to people you trust with it.
 - **Experimental features:** bulk publish needs fabric-cicd 1.4.0 or later and the `enable_experimental_features` and `enable_bulk_publish` feature flags.
