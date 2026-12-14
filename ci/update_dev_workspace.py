@@ -8,8 +8,11 @@ Reads the workspace Git status; if the branch has commits the workspace does not
 Git's version winning every conflict. The Dev workspace is not edited directly (all authoring happens in
 Feature workspaces), so overwriting workspace-side changes is the intended behavior.
 
+After an update, loads the demo data the new definitions need: runs nb_demo (overwrites dbo.sales), syncs the
+SQL analytics endpoint, and refreshes sm_demo. LOAD_DATA=true does this even when there was nothing to update.
+
 Runs in GitHub Actions: uv run --script ci/update_dev_workspace.py
-Environment variables: AZURE_TENANT_ID, AZURE_CLIENT_ID (OIDC sign-in), WORKSPACE_NAME.
+Environment variables: AZURE_TENANT_ID, AZURE_CLIENT_ID (OIDC sign-in), WORKSPACE_NAME, LOAD_DATA (optional).
 """
 
 import os
@@ -18,6 +21,7 @@ import time
 
 import requests
 
+from fabric_jobs import FabricJobs
 from github_oidc import github_oidc_credential
 
 API = "https://api.fabric.microsoft.com/v1"
@@ -25,6 +29,7 @@ SCOPE = "https://api.fabric.microsoft.com/.default"
 
 credential = github_oidc_credential()
 workspace_name = os.environ["WORKSPACE_NAME"]
+force_load = os.environ.get("LOAD_DATA", "").lower() == "true"
 
 
 def log(msg: str) -> None:
@@ -87,8 +92,18 @@ workspace_head = status.get("workspaceHead")
 remote_head = status.get("remoteCommitHash")
 log(f"workspace at {workspace_head}, branch at {remote_head}")
 
+
+def load_data() -> None:
+    jobs = FabricJobs(credential, ws_id)
+    jobs.run_notebook("nb_demo")
+    jobs.refresh_sql_endpoint("lh_demo")
+    jobs.refresh_semantic_model("sm_demo")
+
+
 if workspace_head == remote_head:
     log("Dev workspace is already up to date.")
+    if force_load:
+        load_data()
     sys.exit(0)
 
 resp = fabric(
@@ -103,3 +118,4 @@ resp = fabric(
 )
 wait(resp, "Update from Git")
 log(f"Dev workspace updated to {remote_head}.")
+load_data()

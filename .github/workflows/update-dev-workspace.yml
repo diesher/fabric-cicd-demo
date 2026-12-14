@@ -1,6 +1,8 @@
 # Updates the Dev workspace from Git after a merge into dev (the "update-from-git" step of the release flow).
 #
 # Git's version wins every conflict: nobody edits the Dev workspace directly.
+# After updating, it runs nb_demo and refreshes sm_demo so the new definitions have data. Run it by hand with
+# load_data ticked to reload the data without an update.
 # Items that do not support service principals (paginated reports) make the update fail with
 # PrincipalTypeNotSupported; then update the workspace in the Fabric portal (Source control > Update all).
 #
@@ -15,6 +17,11 @@ on:
     paths:
       - "sales-analytics/**"
   workflow_dispatch:
+    inputs:
+      load_data:
+        description: Reload the demo data even if the workspace is already up to date
+        type: boolean
+        default: false
 
 permissions:
   id-token: write
@@ -38,3 +45,4 @@ jobs:
           AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           WORKSPACE_NAME: sales-analytics
+          LOAD_DATA: ${{ inputs.load_data }}
