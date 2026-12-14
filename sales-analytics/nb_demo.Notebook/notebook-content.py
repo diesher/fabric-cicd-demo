@@ -30,14 +30,14 @@
 from pyspark.sql import Row
 
 rows = [
-    Row(region="North", product="Bikes", amount=1200.0),
-    Row(region="North", product="Helmets", amount=150.0),
-    Row(region="South", product="Bikes", amount=980.0),
-    Row(region="South", product="Gloves", amount=75.5),
-    Row(region="East", product="Bikes", amount=1430.0),
-    Row(region="East", product="Helmets", amount=210.0),
-    Row(region="West", product="Gloves", amount=99.9),
-    Row(region="West", product="Bikes", amount=1105.0),
+    Row(region="North", product="Bikes", amount=1200.0, quantity=3),
+    Row(region="North", product="Helmets", amount=150.0, quantity=5),
+    Row(region="South", product="Bikes", amount=980.0, quantity=2),
+    Row(region="South", product="Gloves", amount=75.5, quantity=7),
+    Row(region="East", product="Bikes", amount=1430.0, quantity=4),
+    Row(region="East", product="Helmets", amount=210.0, quantity=6),
+    Row(region="West", product="Gloves", amount=99.9, quantity=9),
+    Row(region="West", product="Bikes", amount=1105.0, quantity=3),
 ]
 
 df = spark.createDataFrame(rows)

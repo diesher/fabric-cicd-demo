@@ -6,6 +6,10 @@ table sales
 		formatString: #,0.00
 		lineageTag: 5047dbd7-9d30-44eb-b48e-e482014d6163
 
+	measure 'Total Quantity' = SUM(sales[quantity])
+		formatString: #,0
+		lineageTag: 1dd2c44b-4421-45cb-b62d-525d37c1070e
+
 	column region
 		dataType: string
 		lineageTag: 7561f57c-9cc1-494d-a9b6-3288582454fc
@@ -26,6 +30,14 @@ table sales
 		sourceLineageTag: amount
 		summarizeBy: sum
 		sourceColumn: amount
+
+	column quantity
+		dataType: int64
+		formatString: 0
+		lineageTag: d8064e69-4cb9-49f8-a084-780febf94964
+		sourceLineageTag: quantity
+		summarizeBy: sum
+		sourceColumn: quantity
 
 	partition sales = entity
 		mode: directLake
