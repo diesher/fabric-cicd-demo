@@ -24,4 +24,4 @@ The `release` workflow (`.github/workflows/release.yml`) deploys the items commi
 
 Repository variables: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` (OIDC sign-in, no secret). The service principal needs access to sales-analytics (to resolve source values), test-sales-analytics, and prod-sales-analytics.
 
-After deployment, run `nb_demo` in each Release workspace to load `dbo.sales`, then refresh `sm_demo` so `rpt_demo` shows data.
+After publishing, the script loads the demo data as the service principal: it runs `nb_demo` (which overwrites `dbo.sales` in that workspace's `lh_demo`), syncs the SQL analytics endpoint, and refreshes `sm_demo`, so `rpt_demo` shows data.
