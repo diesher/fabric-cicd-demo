@@ -1,6 +1,6 @@
 # Demo items (fabric-cicd)
 
-Item definitions (Fabric Git format) in `workspace/`, deployed to a workspace with [fabric-cicd](https://github.com/microsoft/fabric-cicd) by `azure-pipelines.yml`.
+Item definitions (Fabric Git format) in `workspace/`, deployed to the Dev workspace with [fabric-cicd](https://github.com/microsoft/fabric-cicd) by the `seed-items` workflow (`.github/workflows/seed-items.yml`).
 
 | Item | Type | Notes |
 |------|------|-------|
@@ -19,4 +19,4 @@ Item references use placeholder IDs that `workspace/parameter.yml` replaces with
 3. Publish the semantic model and paginated report.
 4. Refresh `sm_demo` so the report has data.
 
-The service principal needs Admin or Member on the target workspace. Set the secret pipeline variable `CLIENT_SECRET` before running.
+The service principal needs Admin or Member on the target workspace (it is Admin on the workspaces Terraform creates). It signs in with OIDC; no secret is needed.

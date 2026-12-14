@@ -1,0 +1,39 @@
+# Seeds the demo items in items/workspace into the Dev workspace with fabric-cicd (run once):
+#   lh_demo (Lakehouse), nb_demo (Notebook on lh_demo), vl_demo (Variable library),
+#   sm_demo (Direct Lake semantic model on lh_demo), rpt_demo (Paginated report on sm_demo)
+# Then commit the items from the Dev workspace to the dev branch (Source control > Commit).
+#
+# Run it on the dev branch: the sales-analytics environment only allows dev.
+# Auth: OIDC federated credential for environment:sales-analytics.
+#   Repository variables: AZURE_TENANT_ID, AZURE_CLIENT_ID
+
+name: seed-items
+
+on:
+  workflow_dispatch:
+    inputs:
+      workspaceName:
+        description: Dev workspace name
+        type: string
+        default: sales-analytics
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  seed:
+    name: Seed demo items
+    runs-on: ubuntu-latest
+    environment: sales-analytics
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Deploy items
+        run: uv run --script items/deploy.py
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          WORKSPACE_NAME: ${{ inputs.workspaceName }}

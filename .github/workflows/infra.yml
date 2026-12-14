@@ -1,0 +1,143 @@
+# Provisions the Fabric platform with Terraform:
+#   Fabric capacity (Azure) -> Dev workspace + Release workspaces -> Git connect the Dev workspace to GitHub
+#
+# Runs:
+#   - workflow_dispatch on main : Plan -> Apply (the infra environment asks for approval first)
+#   - pull_request (infra/ changes) : Plan only, shown in the run summary
+#
+# Auth: OIDC federated credentials on the service principal, no client secret.
+#   Repository variables : AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, FABRIC_GIT_PAT_VERSION (optional)
+#   Repository secret    : FABRIC_GIT_PAT (fine-grained PAT stored in the Fabric GitHub connection)
+#
+# Environment settings: infra/terraform.tfvars ; state location: infra/backend.hcl
+
+name: infra
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  TF_VERSION: 1.13.1
+  TF_IN_AUTOMATION: "true"
+  # azurerm backend and provider: sign in with the GitHub OIDC token
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_tenant_id: ${{ vars.AZURE_TENANT_ID }}
+  TF_VAR_client_id: ${{ vars.AZURE_CLIENT_ID }}
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  # Ephemeral variable: needed by both plan and apply, never stored in the plan file or state
+  TF_VAR_github_pat: ${{ secrets.FABRIC_GIT_PAT }}
+  TF_VAR_github_pat_version: ${{ vars.FABRIC_GIT_PAT_VERSION || '1' }}
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Check required settings
+        run: |
+          missing=""
+          [ -n "$ARM_TENANT_ID" ] || missing="$missing AZURE_TENANT_ID"
+          [ -n "$ARM_CLIENT_ID" ] || missing="$missing AZURE_CLIENT_ID"
+          [ -n "$ARM_SUBSCRIPTION_ID" ] || missing="$missing AZURE_SUBSCRIPTION_ID"
+          [ -n "$TF_VAR_github_pat" ] || missing="$missing FABRIC_GIT_PAT(secret)"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository variables or secrets:$missing"
+            exit 1
+          fi
+
+      - name: Terraform init / validate / plan
+        id: plan
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend-config=backend.hcl
+          terraform validate
+
+          set +e
+          terraform plan -input=false -detailed-exitcode -out=tfplan
+          rc=$?
+          set -e
+          if [ "$rc" -eq 1 ]; then exit 1; fi
+          if [ "$rc" -eq 2 ]; then has_changes=true; else has_changes=false; fi
+          echo "has_changes=$has_changes" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Terraform plan (changes pending: $has_changes)"
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The plan file holds no secrets: the PAT is an ephemeral variable (see infra/variables.tf).
+      - name: Upload reviewed plan
+        if: github.event_name == 'workflow_dispatch' && steps.plan.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tfplan
+          path: infra/tfplan
+          retention-days: 2
+
+  apply:
+    name: Apply
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment are the approval gate; it only allows main.
+    environment: infra
+    concurrency:
+      group: infra-apply
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Register Microsoft.Fabric resource provider
+        run: az provider register --namespace Microsoft.Fabric --wait
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tfplan
+          path: infra
+
+      - name: Terraform apply (reviewed plan)
+        run: |
+          set -euo pipefail
+          terraform init -input=false -backend-config=backend.hcl
+          terraform apply -input=false tfplan
+          terraform output
