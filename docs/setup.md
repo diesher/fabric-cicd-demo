@@ -37,7 +37,7 @@ foreach ($s in $subjects) {
 
 If a run fails with `AADSTS700213` (no matching federated identity record), the error shows the subject GitHub presented: add a credential with exactly that subject.
 
-The service principal keeps its Azure role (Contributor on the subscription). No workflow uses its client secret any more.
+The service principal keeps its Azure roles: Contributor on the subscription, and Storage Blob Data Contributor on the state storage account (`infra/backend.hcl` signs in to the blob with Entra ID). No workflow uses its client secret any more.
 
 ## 3. GitHub personal access token
 
@@ -103,7 +103,7 @@ foreach ($e in $envs) {
 ## 7. Terraform settings
 
 - `infra/terraform.tfvars`: region, names, `developer_object_id` and `developer_upn` of the developer.
-- `infra/backend.hcl`: an existing storage account and container for the state.
+- `infra/backend.hcl`: an existing storage account and container for the state, and the state path (`key`).
 
 ## 8. The `dev` branch
 
