@@ -1,12 +1,14 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["fabric-cicd==1.4.0", "azure-identity"]
+# dependencies = ["fabric-cicd==1.4.0", "azure-identity", "requests"]
 # ///
 """Deploy the items committed in the sales-analytics folder to a Release workspace with fabric-cicd.
 
 Phase 1 publishes every supported item type with bulk publish (one bulkImportDefinitions call per dependency batch).
 Phase 2 publishes PaginatedReport with the standard per-item API, because paginated reports do not yet support
 service principal identities for Git integration and the bulk import API (PrincipalTypeNotSupported).
+Then it loads the demo data: runs nb_demo (overwrites dbo.sales), syncs the SQL analytics endpoint, and refreshes
+sm_demo so rpt_demo shows data.
 
 Runs in GitHub Actions: uv run --script release/deploy.py
 Environment variables: AZURE_TENANT_ID, AZURE_CLIENT_ID (OIDC sign-in), TARGET_WORKSPACE, ENVIRONMENT.
@@ -20,6 +22,7 @@ from fabric_cicd import FabricWorkspace, append_feature_flag, change_log_level, 
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ci"))
+from fabric_jobs import FabricJobs, log  # noqa: E402
 from github_oidc import github_oidc_credential  # noqa: E402
 
 BULK_ITEM_TYPES = ["Lakehouse", "VariableLibrary", "Notebook", "SemanticModel"]
@@ -46,7 +49,14 @@ def workspace_for(item_types):
 # Phase 1: bulk publish
 append_feature_flag("enable_experimental_features")
 append_feature_flag("enable_bulk_publish")
-publish_all_items(workspace_for(BULK_ITEM_TYPES))
+ws = workspace_for(BULK_ITEM_TYPES)
+publish_all_items(ws)
+jobs = FabricJobs(credential, ws.workspace_id)
+
+# Load the data: the notebook writes dbo.sales to the lakehouse it is bound to (this workspace's lh_demo,
+# via parameter.yml), then the SQL analytics endpoint must pick up the table before the model is framed.
+jobs.run_notebook("nb_demo")
+jobs.refresh_sql_endpoint("lh_demo")
 
 # Phase 2: standard publish.
 # NOTE: this second pass exists only because PaginatedReport does not yet support service principal
@@ -56,3 +66,7 @@ publish_all_items(workspace_for(BULK_ITEM_TYPES))
 # $items.SemanticModel.sm_demo.$id resolves to the model deployed in phase 1.
 constants.FEATURE_FLAG.discard("enable_bulk_publish")
 publish_all_items(workspace_for(STANDARD_ITEM_TYPES))
+
+# Frame the Direct Lake model on the data loaded above
+jobs.refresh_semantic_model("sm_demo")
+log("Done")
