@@ -7,7 +7,8 @@
 #
 # Auth: OIDC federated credentials on the service principal, no client secret.
 #   Repository variables : AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, FABRIC_GIT_PAT_VERSION (optional)
-#   Repository secret    : FABRIC_GIT_PAT (fine-grained PAT stored in the Fabric GitHub connection)
+#   Repository secrets   : FABRIC_GIT_PAT (fine-grained PAT stored in the Fabric GitHub connection),
+#                          FABRIC_DEVELOPER_OBJECT_ID, FABRIC_DEVELOPER_UPN (the developer who branches out)
 #
 # Environment settings: infra/terraform.tfvars ; state location: infra/backend.hcl
 
@@ -39,6 +40,9 @@ env:
   # Ephemeral variable: needed by both plan and apply, never stored in the plan file or state
   TF_VAR_github_pat: ${{ secrets.FABRIC_GIT_PAT }}
   TF_VAR_github_pat_version: ${{ vars.FABRIC_GIT_PAT_VERSION || '1' }}
+  # Personal data: secrets (masked in logs) and sensitive Terraform variables (redacted in the plan)
+  TF_VAR_developer_object_id: ${{ secrets.FABRIC_DEVELOPER_OBJECT_ID }}
+  TF_VAR_developer_upn: ${{ secrets.FABRIC_DEVELOPER_UPN }}
 
 jobs:
   plan:
@@ -64,6 +68,8 @@ jobs:
           [ -n "$ARM_CLIENT_ID" ] || missing="$missing AZURE_CLIENT_ID"
           [ -n "$ARM_SUBSCRIPTION_ID" ] || missing="$missing AZURE_SUBSCRIPTION_ID"
           [ -n "$TF_VAR_github_pat" ] || missing="$missing FABRIC_GIT_PAT(secret)"
+          [ -n "$TF_VAR_developer_object_id" ] || missing="$missing FABRIC_DEVELOPER_OBJECT_ID(secret)"
+          [ -n "$TF_VAR_developer_upn" ] || missing="$missing FABRIC_DEVELOPER_UPN(secret)"
           if [ -n "$missing" ]; then
             echo "::error::Missing repository variables or secrets:$missing"
             exit 1

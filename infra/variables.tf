@@ -28,6 +28,20 @@ variable "github_pat_version" {
   default     = 1
 }
 
+# Personal data: passed from GitHub secrets and marked sensitive, so it stays out of the (public)
+# repository, the run logs, and the plan summary.
+variable "developer_object_id" {
+  description = "Entra object id of the developer added as Contributor on the Dev workspace."
+  type        = string
+  sensitive   = true
+}
+
+variable "developer_upn" {
+  description = "User principal name of the same developer, added as capacity admin so they can branch out Feature workspaces."
+  type        = string
+  sensitive   = true
+}
+
 # ---------- Set in terraform.tfvars ----------
 variable "location" {
   description = "Azure region for the resource group and capacity. Must have Fabric capacity quota."
@@ -52,16 +66,6 @@ variable "capacity_sku" {
 
 variable "dev_workspace_name" {
   description = "Dev workspace name (Git connected). The Release workspaces test-<name> and prod-<name> are created too."
-  type        = string
-}
-
-variable "developer_object_id" {
-  description = "Entra object id of the developer added as Contributor on the Dev workspace."
-  type        = string
-}
-
-variable "developer_upn" {
-  description = "User principal name of the same developer, added as capacity admin so they can branch out Feature workspaces."
   type        = string
 }
 

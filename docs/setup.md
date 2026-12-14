@@ -61,7 +61,17 @@ gh variable set AZURE_SUBSCRIPTION_ID --body "<subscription-id>"
 gh secret set FABRIC_GIT_PAT
 ```
 
-`gh secret set` prompts for the value without echoing it. After rotating the token, set the secret again and raise `FABRIC_GIT_PAT_VERSION` (default 1) so Terraform writes the new token to the connection:
+The developer who branches out Feature workspaces gets Contributor on the Dev workspace and capacity admin. Their object ID and UPN are personal data, so they are secrets (masked in logs, redacted in the plan) rather than values in the public repository:
+
+```powershell
+gh secret set FABRIC_DEVELOPER_OBJECT_ID --body (az ad user show --id "<user@yourtenant>" --query id -o tsv)
+```
+
+```powershell
+gh secret set FABRIC_DEVELOPER_UPN --body "<user@yourtenant>"
+```
+
+`gh secret set` without `--body` prompts for the value without echoing it. After rotating the token, set the secret again and raise `FABRIC_GIT_PAT_VERSION` (default 1) so Terraform writes the new token to the connection:
 
 ```powershell
 gh variable set FABRIC_GIT_PAT_VERSION --body "2"
@@ -102,7 +112,7 @@ foreach ($e in $envs) {
 
 ## 7. Terraform settings
 
-- `infra/terraform.tfvars`: region, names, `developer_object_id` and `developer_upn` of the developer.
+- `infra/terraform.tfvars`: region and names.
 - `infra/backend.hcl`: an existing storage account and container for the state, and the state path (`key`).
 
 ## 8. The `dev` branch
