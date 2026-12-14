@@ -1,7 +1,7 @@
 # Edit these values for your environment.
 location            = "swedencentral"
 resource_group_name = "rg-fabric-demo"
-capacity_name       = "fcfabricdemo"
+capacity_name       = "fcfabriccicddemo"
 capacity_sku        = "F2"
 
 dev_workspace_name = "sales-analytics"
