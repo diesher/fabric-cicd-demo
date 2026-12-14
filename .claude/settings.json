@@ -1,0 +1,22 @@
+{
+  "enabledPlugins": {
+    "azure@azure-skills": true,
+    "fabric-skills@fabric-collection": true,
+    "mattpocock-skills@claude-plugins-official": true,
+    "azure-cost@azure-skills": true
+  },
+  "extraKnownMarketplaces": {
+    "azure-skills": {
+      "source": {
+        "source": "github",
+        "repo": "microsoft/azure-skills"
+      }
+    },
+    "fabric-collection": {
+      "source": {
+        "source": "github",
+        "repo": "microsoft/skills-for-fabric"
+      }
+    }
+  }
+}
