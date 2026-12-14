@@ -31,7 +31,7 @@ variable "github_pat_version" {
 # Personal data: passed from GitHub secrets and marked sensitive, so it stays out of the (public)
 # repository, the run logs, and the plan summary.
 variable "developer_object_id" {
-  description = "Entra object id of the developer added as Contributor on the Dev workspace."
+  description = "Entra object id of the developer added as Contributor on the Dev and Release workspaces."
   type        = string
   sensitive   = true
 }
