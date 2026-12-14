@@ -1,0 +1,12 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "PaginatedReport",
+    "displayName": "rpt_demo",
+    "description": "Sales by region from sm_demo"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "d35be019-178b-9507-40d6-be2534187722"
+  }
+}
