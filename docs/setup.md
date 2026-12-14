@@ -61,7 +61,7 @@ gh variable set AZURE_SUBSCRIPTION_ID --body "<subscription-id>"
 gh secret set FABRIC_GIT_PAT
 ```
 
-The developer who branches out Feature workspaces gets Contributor on the Dev workspace and capacity admin. Their object ID and UPN are personal data, so they are secrets (masked in logs, redacted in the plan) rather than values in the public repository:
+The developer who branches out Feature workspaces gets Contributor on the Dev and Release workspaces and capacity admin. Their object ID and UPN are personal data, so they are secrets (masked in logs, redacted in the plan) rather than values in the public repository:
 
 ```powershell
 gh secret set FABRIC_DEVELOPER_OBJECT_ID --body (az ad user show --id "<user@yourtenant>" --query id -o tsv)
