@@ -51,7 +51,7 @@ jobs:
     environment: test-sales-analytics
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Deploy to test-sales-analytics
         run: uv run --script release/deploy.py
         env:
@@ -67,7 +67,7 @@ jobs:
     environment: prod-sales-analytics
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Deploy to prod-sales-analytics
         run: uv run --script release/deploy.py
         env:
