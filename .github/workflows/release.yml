@@ -1,0 +1,77 @@
+# Release: deploys the items committed in sales-analytics/ to the Release workspaces with fabric-cicd.
+#
+# Trigger : pushing a Release tag (v*, for example v1.0.0) that points to a commit on main.
+# Jobs    : Validate (tag is on main) -> Test (test-sales-analytics) -> Prod (prod-sales-analytics).
+#           Test and Prod run in the GitHub environments of the same names, so each environment shows
+#           its deployment history. Required reviewers on prod-sales-analytics gate Prod.
+# Publish : fabric-cicd bulk publish (experimental) with dynamic replacement variables (release/parameter.yml).
+# Auth    : OIDC federated credentials for environment:test-sales-analytics and environment:prod-sales-analytics.
+#   Repository variables: AZURE_TENANT_ID, AZURE_CLIENT_ID
+
+name: release
+
+run-name: release ${{ github.ref_name }}
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Verify tag is on main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag is on main
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not point to a commit on main."
+            exit 1
+          fi
+          echo "Tag ${GITHUB_REF_NAME} ($(git rev-parse --short HEAD)) is on main."
+
+  test:
+    name: Test (test-sales-analytics)
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: test-sales-analytics
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Deploy to test-sales-analytics
+        run: uv run --script release/deploy.py
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          TARGET_WORKSPACE: test-sales-analytics
+          ENVIRONMENT: TEST
+
+  prod:
+    name: Prod (prod-sales-analytics)
+    needs: test
+    runs-on: ubuntu-latest
+    environment: prod-sales-analytics
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Deploy to prod-sales-analytics
+        run: uv run --script release/deploy.py
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          TARGET_WORKSPACE: prod-sales-analytics
+          ENVIRONMENT: PROD

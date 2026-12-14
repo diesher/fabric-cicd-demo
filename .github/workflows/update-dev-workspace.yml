@@ -1,0 +1,40 @@
+# Updates the Dev workspace from Git after a merge into dev (the "update-from-git" step of the release flow).
+#
+# Git's version wins every conflict: nobody edits the Dev workspace directly.
+# Items that do not support service principals (paginated reports) make the update fail with
+# PrincipalTypeNotSupported; then update the workspace in the Fabric portal (Source control > Update all).
+#
+# Auth: OIDC federated credential for environment:sales-analytics (allows the dev branch only).
+#   Repository variables: AZURE_TENANT_ID, AZURE_CLIENT_ID
+
+name: update-dev-workspace
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "sales-analytics/**"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: update-dev-workspace
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update Dev workspace from Git
+    runs-on: ubuntu-latest
+    environment: sales-analytics
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Update from Git
+        run: uv run --script ci/update_dev_workspace.py
+        env:
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          WORKSPACE_NAME: sales-analytics

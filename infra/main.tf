@@ -11,9 +11,12 @@ resource "azurerm_fabric_capacity" "capacity" {
   resource_group_name = azurerm_resource_group.rg.name
   location            = azurerm_resource_group.rg.location
 
-  # The pipeline service principal (object id) becomes capacity admin,
-  # so it can assign workspaces to this capacity.
-  administration_members = [data.azurerm_client_config.current.object_id]
+  # The service principal (object id) can assign workspaces to this capacity.
+  # The developer (UPN) can too, which branching out a Feature workspace needs.
+  administration_members = [
+    data.azurerm_client_config.current.object_id,
+    var.developer_upn,
+  ]
 
   sku {
     name = var.capacity_sku
@@ -32,13 +35,13 @@ data "fabric_capacity" "capacity" {
   depends_on   = [time_sleep.wait_for_capacity]
 }
 
-# ---------- Fabric: workspaces ----------
+# ---------- Fabric: Dev workspace and Release workspaces ----------
 # The service principal creates the workspaces, so it is automatically Admin on each.
 locals {
   workspaces = {
-    main = var.main_workspace_name
-    test = "test-${var.main_workspace_name}"
-    prod = "prod-${var.main_workspace_name}"
+    dev  = var.dev_workspace_name
+    test = "test-${var.dev_workspace_name}"
+    prod = "prod-${var.dev_workspace_name}"
   }
 }
 
@@ -49,55 +52,57 @@ resource "fabric_workspace" "ws" {
   capacity_id  = data.fabric_capacity.capacity.id
 }
 
-resource "fabric_workspace_role_assignment" "main_contributor" {
-  workspace_id = fabric_workspace.ws["main"].id
+# Contributor is the minimum role that can branch out a Feature workspace.
+resource "fabric_workspace_role_assignment" "dev_developer" {
+  workspace_id = fabric_workspace.ws["dev"].id
   principal = {
-    id   = var.contributor_user_id
+    id   = var.developer_object_id
     type = "User"
   }
   role = "Contributor"
 }
 
-# ---------- Git: connect main workspace to Azure DevOps ----------
-resource "fabric_connection" "ado" {
-  display_name      = "ado-${lower(var.main_workspace_name)}-conn"
+# ---------- Git: connect the Dev workspace to GitHub ----------
+# GitHub only accepts a personal access token (see docs/adr/0001). The token is a write-only
+# argument fed by an ephemeral variable, so it is not stored in the plan or the state.
+resource "fabric_connection" "github" {
+  display_name      = "github-${lower(var.dev_workspace_name)}-conn"
   connectivity_type = "ShareableCloud"
   privacy_level     = "Organizational"
   connection_details = {
-    type            = "AzureDevOpsSourceControl"
-    creation_method = "AzureDevOpsSourceControl.Contents"
+    type            = "GitHubSourceControl"
+    creation_method = "GitHubSourceControl.Contents"
     parameters = [
       {
         name  = "url"
-        value = "https://dev.azure.com/${var.ado_organization}/${var.ado_project}/_git/${var.ado_repository}/"
+        value = "https://github.com/${var.github_owner}/${var.github_repository}"
       }
     ]
   }
   credential_details = {
-    credential_type      = "ServicePrincipal"
+    credential_type      = "Key"
     skip_test_connection = false
-    service_principal_credentials = {
-      tenant_id                = var.tenant_id
-      client_id                = var.client_id
-      client_secret_wo         = var.client_secret
-      client_secret_wo_version = 1
+    key_credentials = {
+      key_wo         = var.github_pat
+      key_wo_version = var.github_pat_version
     }
   }
 }
 
-resource "fabric_workspace_git" "main" {
-  workspace_id            = fabric_workspace.ws["main"].id
+# Connecting as the service principal also makes this connection its Git credential for the
+# workspace, which the Dev workspace update workflow relies on.
+resource "fabric_workspace_git" "dev" {
+  workspace_id            = fabric_workspace.ws["dev"].id
   initialization_strategy = "PreferRemote"
   git_provider_details = {
-    git_provider_type = "AzureDevOps"
-    organization_name = var.ado_organization
-    project_name      = var.ado_project
-    repository_name   = var.ado_repository
-    branch_name       = var.ado_branch
-    directory_name    = var.ado_directory
+    git_provider_type = "GitHub"
+    owner_name        = var.github_owner
+    repository_name   = var.github_repository
+    branch_name       = var.git_branch
+    directory_name    = var.git_directory
   }
   git_credentials = {
     source        = "ConfiguredConnection"
-    connection_id = fabric_connection.ado.id
+    connection_id = fabric_connection.github.id
   }
 }

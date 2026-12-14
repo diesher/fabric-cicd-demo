@@ -1,10 +1,15 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["fabric-cicd==1.4.0", "azure-identity", "requests"]
+# ///
 """Deploy the demo items in items/workspace to a Fabric workspace with fabric-cicd.
 
 Phase 1: Variable library, lakehouse, notebook.
 Then:    Run the notebook (creates dbo.sales in lh_demo) and sync the lakehouse SQL analytics endpoint.
 Phase 2: Direct Lake semantic model and paginated report, then refresh (frame) the semantic model.
 
-Environment variables: TENANT_ID, CLIENT_ID, CLIENT_SECRET, WORKSPACE_NAME.
+Runs in GitHub Actions: uv run --script items/deploy.py
+Environment variables: AZURE_TENANT_ID, AZURE_CLIENT_ID (OIDC sign-in), WORKSPACE_NAME.
 """
 
 import os
@@ -13,8 +18,10 @@ import time
 from pathlib import Path
 
 import requests
-from azure.identity import ClientSecretCredential
 from fabric_cicd import FabricWorkspace, change_log_level, publish_all_items
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+from github_oidc import github_oidc_credential  # noqa: E402
 
 FABRIC_API = "https://api.fabric.microsoft.com/v1"
 PBI_API = "https://api.powerbi.com/v1.0/myorg"
@@ -29,14 +36,11 @@ def log(msg: str) -> None:
     print(f"[deploy] {msg}", flush=True)
 
 
-credential = ClientSecretCredential(
-    tenant_id=os.environ["TENANT_ID"],
-    client_id=os.environ["CLIENT_ID"],
-    client_secret=os.environ["CLIENT_SECRET"],
-)
+credential = github_oidc_credential()
 workspace_name = os.environ["WORKSPACE_NAME"]
 
-if os.environ.get("SYSTEM_DEBUG", "").lower() == "true":
+# GitHub sets RUNNER_DEBUG=1 when a run is re-run with debug logging.
+if os.environ.get("RUNNER_DEBUG") == "1":
     change_log_level()
 
 
